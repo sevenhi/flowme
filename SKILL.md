@@ -1,6 +1,6 @@
 ---
 name: flowme
-description: 标准开发流程入口，宿主无关。按任务类型选择 playbook（feature / bugfix / refactor / investigation / review / 暂停恢复），角色定义在本技能 roles/ 目录，任何 agent CLI 都能执行：有子代理机制就派发，没有就在本会话顺序执行。当用户输入 /flowme <任务> 或要求走标准开发流程时使用。不依赖 Paseo、不依赖特定工具或预定义 agent。
+description: 标准开发流程入口，宿主无关。按任务类型选择 playbook（feature / bugfix / refactor / investigation / review / troubleshoot / design / doc / security / 暂停恢复），角色定义在本技能 roles/ 目录，任何 agent CLI 都能执行：有子代理机制就派发，没有就在本会话顺序执行。当用户输入 /flowme <任务> 或要求走标准开发流程时使用。不依赖任何特定工具、宿主或预定义 agent。
 ---
 
 # Workflow
@@ -20,6 +20,13 @@ description: 标准开发流程入口，宿主无关。按任务类型选择 pla
 ## 选择执行位置
 
 只在本 agent 所在的 workspace 执行，不去别的机器。判断依据是任务所在 workspace，不是会话或宿主的名字。
+
+## 成本纪律
+
+- 简单问答、只读小查询**不要派发**，直接在本会话答。
+- 串行链路能省则省：低风险改动可跳过 review 只跑 code；只读任务只跑 scout / design（或本会话只读执行），不派 code。
+- 不确定要不要多角色时，先派一个，别一次 spawn 一串 agent。
+- 本会话顺序执行时，每个角色阶段开始前都要真读对应 `roles/<role>.md`；能合并且不越权的阶段就合并，别为走流程而走流程。
 
 ## 角色与派发
 
@@ -86,15 +93,22 @@ description: 标准开发流程入口，宿主无关。按任务类型选择 pla
 
 ## 选择 playbook
 
-| 任务特征 | playbook |
+按任务特征匹配。命中多个时按优先级 **security > troubleshoot > bugfix > feature > refactor > review > design > investigation > doc** 取最靠前的一个。**先报告命中了哪个 playbook、为什么**，再动手。
+
+| playbook | 触发特征（中英示例） |
 |---|---|
-| 新增或修改行为、新功能 | `playbooks/feature.md` |
-| 有明确缺陷，需要复现和根因 | `playbooks/bugfix.md` |
-| 行为不变的结构调整、清理、迁移 | `playbooks/refactor.md` |
-| 只读排查（怎么工作、为什么这样） | `playbooks/investigation.md` |
-| 已有改动、分支或 PR 需要审查 | `playbooks/review.md` |
-| 长任务被中断、要交班或恢复 | `playbooks/pause-resume.md` |
-| 都不匹配 | 按 feature 流程执行，并在汇报里说明选择理由 |
+| `playbooks/security.md` | 安全审查；密钥 / 密码 / token / 凭证 / 权限 / 越权 / 网络暴露 / 依赖漏洞 / 自动化脚本 |
+| `playbooks/troubleshoot.md` | 故障排查（侧重系统/环境，可能不改代码）；排障 / 起不来 / ssh / 网络 / 超时 / 日志 / 打不开 |
+| `playbooks/bugfix.md` | 有明确代码缺陷，需复现和根因；bug / 修复 / 异常 / 又坏了 / 报错 |
+| `playbooks/feature.md` | 新增或修改行为、新功能；实现 / 开发 / 写一个 / 新增 / 加功能 / 改造 / feature |
+| `playbooks/refactor.md` | 行为不变的结构调整、清理、迁移；重构 / 清理 / 迁移 / 换结构 |
+| `playbooks/review.md` | 已有改动、分支或 PR 需要审查；review / 审查 / 评审 / 看看改动 / diff / pr |
+| `playbooks/design.md` | 只要方案/架构/规划，不写代码；方案 / 设计 / 架构 / 规划 / 怎么做 / 能不能 / 需求 |
+| `playbooks/investigation.md` | 只读排查（怎么工作、为什么这样）、调研；调研 / 研究 / 分析 / 对比 / 为什么 |
+| `playbooks/doc.md` | 产出文档/报告/总结；文档 / readme / 报告 / 攻略 / 整理 / runbook / 总结 |
+| `playbooks/pause-resume.md` | 长任务被中断、要交班或恢复；先停 / 我去睡了 / 今天到这 / 交班 / 恢复 |
+
+都不匹配 → 简单问题直接本会话答；复杂/要动手的默认走 feature 流程（先 design 出方案再实现），并在汇报里说明选择理由。
 
 选中后打开对应文件，把步骤复制成 todo 列表再执行。
 
