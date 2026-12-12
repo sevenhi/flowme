@@ -28,8 +28,12 @@ flowme/
     ├── feature.md         # 新功能 / 行为变更
     ├── bugfix.md          # 复现 → 二分根因 → 最小修复 → 回归
     ├── refactor.md        # 行为不变的结构调整，先钉契约基线
-    ├── investigation.md   # 只读排查
+    ├── investigation.md   # 只读排查 / 调研
     ├── review.md          # 已有 diff / 分支 / PR 的审查
+    ├── troubleshoot.md    # 系统/环境排障：只读定位 → 根因 → 修复或建议
+    ├── design.md          # 只读方案 / 架构 / 规划
+    ├── doc.md             # 文档 / 报告 / runbook 整理
+    ├── security.md        # 安全审查（只读）
     └── pause-resume.md    # 长任务暂停 / 交班 / 恢复
 ```
 
