@@ -21,6 +21,9 @@
 ## Files Reviewed
 - `path/to/file.ts` (lines X-Y)
 
+## Security Surface (if applicable)
+若改动触及凭据/权限/网络暴露/容器/自动化/依赖，列出触及的表面和 `file:line`，建议追加 `playbooks/security.md` 审查。不需要本角色做安全深审——只标注建议即可。
+
 ## Critical (must fix)
 - `file.ts:42` - 问题描述
 
