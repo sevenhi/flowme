@@ -20,7 +20,6 @@ from __future__ import annotations
 import argparse
 import difflib
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -102,7 +101,7 @@ def main() -> int:
         entry = {
             "name": name,
             "purpose": purpose,
-            "soul": f"bots/{slug(name)}/SOUL.md",
+            "soul": f"bots/{common.slug(name)}/SOUL.md",
         }
 
         # avatar（可选，6.2.4）。
@@ -126,6 +125,16 @@ def main() -> int:
     if not bots:
         sys.exit("没有可导出的现役 bot，未生成 manifest")
 
+    # review 修复轮 3：slug 碰撞校验——不同 bot 名映射到同一目录时拒绝导出，
+    # 不允许互相覆盖 SOUL。
+    soul_owner = {}
+    for entry in bots:
+        first = soul_owner.get(entry["soul"])
+        if first is not None:
+            sys.exit(f"slug 碰撞：bot {first!r} 与 {entry['name']!r} 都映射到 "
+                     f"{entry['soul']}；请先在 Orca 侧解决重名（bot 名需唯一）再导出")
+        soul_owner[entry["soul"]] = entry["name"]
+
     manifest = {
         "$schema": "./schema/manifest-v1.schema.json",
         "version": 1,
@@ -138,7 +147,6 @@ def main() -> int:
     for entry in bots:
         target = root / entry["soul"]
         target.parent.mkdir(parents=True, exist_ok=True)
-        bot_dir = dirs_by_id[next(b["id"] for b in live if b["name"] == entry["name"])]
         new_text = souls[entry["name"]]
         old_text = target.read_text(encoding="utf-8") if target.is_file() else ""
         if new_text != old_text:
@@ -197,12 +205,6 @@ def main() -> int:
     if not diffs:
         print("仓库与现役机器一致，无变化。")
     return 0
-
-
-def slug(name: str) -> str:
-    """bot 名 → 仓库目录名：小写，非安全字符转 '-'。"""
-    s = re.sub(r"[^A-Za-z0-9._-]+", "-", name.strip().lower())
-    return s.strip("-") or "bot"
 
 
 if __name__ == "__main__":

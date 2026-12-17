@@ -44,6 +44,25 @@ def static_checks(root: Path, manifest: dict) -> list[str]:
             if rel not in referenced:
                 print(f"静态 | 孤儿文件（未在 manifest 引用，仅提示）: {rel}")
 
+    # review 修复轮 8：soul 路径唯一（重复 = 两个 bot 指向同一 SOUL，直接 FAIL）。
+    soul_owner = {}
+    for b in manifest["bots"]:
+        first = soul_owner.get(b["soul"])
+        if first is not None:
+            print(f"静态 | soul 路径重复: FAIL（{first} 与 {b['name']} 都指向 {b['soul']}）")
+            failures.append(f"soul 路径重复：{first} 与 {b['name']} → {b['soul']}")
+        else:
+            soul_owner[b["soul"]] = b["name"]
+
+    # review 修复轮 8（Tester 观察项）：name 与 soul 目录一致性——
+    # name 经 slug 推导的目录应与 soul 一致（如 Chief → bots/chief/SOUL.md）。
+    # 不一致不一定是错误（手工整理过目录），至少 WARN 提醒。
+    for b in manifest["bots"]:
+        expected = f"bots/{common.slug(b['name'])}/SOUL.md"
+        if b["soul"] != expected:
+            print(f"静态 | WARN: {b['name']} 的 soul {b['soul']!r} 与名称推导路径 "
+                  f"{expected!r} 不一致（如非有意，请修正 manifest）")
+
     # 2) 密钥扫描（设计稿 5.3.6：明显即失败，疑似提示 owner 确认）。
     definite, suspicious = common.scan_secrets(root)
     if definite:

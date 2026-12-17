@@ -223,11 +223,17 @@ def _validate_soul_path(soul: str, root: Path, where: str) -> None:
 SECRET_DEFINITE_PATTERNS = [
     ("private key block", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")),
     ("github token", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b")),
+    ("gitlab personal access token", re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}\b")),
     ("slack token", re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b")),
     ("aws access key id", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("openai/anthropic key", re.compile(r"\bsk-(?:ant|proj)-[A-Za-z0-9_-]{20,}\b")),
     ("google api key", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b")),
     ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}\b")),
+    # review 修复轮 5：HTTP 头形态的凭证。header 形态是实际使用方式，入 definite；
+    # 裸 `Bearer <token>` 形态留 suspicious（见下）。模式写成 \s* 等转义序列，
+    # 不会匹配本文件自身的规则文本。
+    ("authorization basic header", re.compile(r"(?i)authorization\s*:\s*basic\s+[A-Za-z0-9+/=]{8,}")),
+    ("authorization bearer header", re.compile(r"(?i)authorization\s*:\s*bearer\s+[A-Za-z0-9._+/=-]{16,}")),
 ]
 
 # 疑似模式：提示 owner 人工确认（WARN），不直接失败。
@@ -239,7 +245,8 @@ SECRET_SUSPICIOUS_PATTERNS = [
      re.compile(r"(?i)\b(key|secret|token|password)[a-z_]*\s*=\s*[\"'][A-Fa-f0-9+/=]{32,}[\"']")),
 ]
 
-_TEXT_SUFFIXES = {".md", ".json", ".py", ".txt", ".yml", ".yaml", ".toml", ".cfg", ".ini", ".sh", ".gitignore", ""}
+_TEXT_SUFFIXES = {".md", ".json", ".py", ".txt", ".html", ".htm", ".yml", ".yaml",
+                  ".toml", ".cfg", ".ini", ".sh", ".gitignore", ""}
 
 
 def scan_secrets(root: Path) -> tuple[list[str], list[str]]:
@@ -279,7 +286,11 @@ def orca_command() -> str:
 
 
 def live_bots() -> list[dict]:
-    """`orca bot list --json` → 现役 bot 列表（name、id 等）。失败时报错退出。"""
+    """`orca bot list --json` → 现役 bot 列表（name、id 等）。失败时报错退出。
+
+    对输出形状做显式校验（review 修复轮 9）：顶层须为 {result: {bots: [...]}}
+    或直接是列表；每个 bot 须有非空字符串 name 与 id。
+    """
     cmd = [orca_command(), "bot", "list", "--json"]
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
@@ -287,9 +298,28 @@ def live_bots() -> list[dict]:
         sys.exit(f"无法运行 {orca_command()!r}：命令不存在")
     except subprocess.CalledProcessError as e:
         sys.exit(f"`{' '.join(cmd)}` 失败：{e.stderr.strip() or e.stdout.strip()}")
-    data = json.loads(proc.stdout)
-    result = data.get("result", data)
-    return result.get("bots", result) if isinstance(result, dict) else result
+    try:
+        data = json.loads(proc.stdout)
+    except json.JSONDecodeError as e:
+        sys.exit(f"`{' '.join(cmd)}` 输出不是合法 JSON：{e}\n前 200 字符：{proc.stdout[:200]!r}")
+    if isinstance(data, dict):
+        result = data.get("result", data)
+        if isinstance(result, dict):
+            bots = result.get("bots")
+        else:
+            bots = result
+    else:
+        bots = data
+    if not isinstance(bots, list):
+        sys.exit(f"`{' '.join(cmd)}` 输出形状异常：预期 result.bots 为列表，"
+                 f"实际顶层是 {type(data).__name__}、bots 是 {type(bots).__name__}")
+    for i, bot in enumerate(bots):
+        if not isinstance(bot, dict) \
+                or not isinstance(bot.get("name"), str) or not bot.get("name") \
+                or not isinstance(bot.get("id"), str) or not bot.get("id"):
+            sys.exit(f"`{' '.join(cmd)}` 输出形状异常：bots[{i}] 缺少非空字符串 "
+                     f"name/id：{bot!r}")
+    return bots
 
 
 def bots_home() -> Path:
@@ -300,8 +330,12 @@ def bot_dirs_by_id() -> tuple[dict[str, Path], list[str]]:
     """扫描 ~/.orca/bots/*/bot.json，按 bot id 建索引。返回 (id→目录, 跳过原因列表)。
 
     设计稿 6.2.2/13：只用 bot id 匹配现役目录，不按目录名猜。
+    review 修复轮 2：两个目录含同一 bot id 时不静默覆盖——剔除该 id 并警告，
+    由调用方作为「现役目录未找到」处理。
     """
-    index, skipped = {}, []
+    index: dict[str, Path] = {}
+    dirs_for_id: dict[str, list[Path]] = {}
+    skipped = []
     home = bots_home()
     if not home.is_dir():
         return index, [f"目录不存在：{home}"]
@@ -321,7 +355,15 @@ def bot_dirs_by_id() -> tuple[dict[str, Path], list[str]]:
         if not bot_id:
             skipped.append(f"{entry.name}/：bot.json 无 id，跳过")
             continue
-        index[bot_id] = entry
+        dirs_for_id.setdefault(bot_id, []).append(entry)
+    for bot_id, entries in dirs_for_id.items():
+        if len(entries) > 1:
+            names = "、".join(e.name + "/" for e in entries)
+            msg = f"id {bot_id} 同时出现在 {names}（二义，全部剔除，不静默取其中一个）"
+            print(f"[warn] {msg}", file=sys.stderr)
+            skipped.append(msg)
+            continue
+        index[bot_id] = entries[0]
     return index, skipped
 
 
@@ -378,3 +420,10 @@ def needs_quote(value: str) -> bool:
 
 def shell_join(args: list[str]) -> str:
     return " ".join("'" + a.replace("'", "'\\''") + "'" if needs_quote(a) else a for a in args)
+
+
+def slug(name: str) -> str:
+    """bot 名 → 仓库目录名：小写，非安全字符转 '-'（export 与 verify 共用，
+    保证 name ↔ bots/<slug>/SOUL.md 的推导一致）。"""
+    s = re.sub(r"[^A-Za-z0-9._-]+", "-", name.strip().lower())
+    return s.strip("-") or "bot"

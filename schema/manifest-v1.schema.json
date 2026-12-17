@@ -40,8 +40,8 @@
           },
           "soul": {
             "type": "string",
-            "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$",
-            "description": "指向仓库内 SOUL.md 的相对路径；禁止绝对路径、../ 与符号链接逃逸。"
+            "pattern": "^bots/[A-Za-z0-9._-]+/SOUL\\.md$",
+            "description": "指向仓库内 bots/<name>/SOUL.md 的相对路径；只允许该形态，禁止绝对路径、../、符号链接逃逸或指向其他文件。"
           },
           "avatar": {
             "type": "string",

@@ -45,6 +45,10 @@ python3 tools/apply.py [--yes] [--use-model-suggestion]
 python3 tools/verify.py
 ```
 
+注意：export 按「先写文件、后跑校验」的顺序执行（设计取舍，保证写入内容就是被扫描的内容）。若校验或密钥扫描 FAIL，文件已经落盘但**未 commit**，需手动清理：`git checkout -- <file>` 恢复，新文件用 `rm` 删除，或整体 `git clean`。
+
+apply 退出码：`0` 全部就绪；`2` 存在 pending（已发起、等待 owner 接受卡片，无失败）；`1` 存在 unresolved（失败或需处理）。更新已有 bot 的 SOUL 前会备份为 `SOUL.md.bak-<时间戳>`（每 bot 保留最近 3 份），写入为原子替换。
+
 工具只依赖 Python 标准库；机器上装有 `jsonschema` 时会优先用它做严格 schema 校验。工具不安装依赖、不改机器配置、绝不写 `~/.orca/bots/` 之外的现役文件（apply 只写 SOUL.md 及其备份）。
 
 ## 迭代流程
