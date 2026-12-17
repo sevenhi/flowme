@@ -1,0 +1,49 @@
+{
+  "$schema": "./schema/manifest-v1.schema.json",
+  "version": 1,
+  "name": "cam-orca-bots",
+  "bots": [
+    {
+      "name": "Chief",
+      "purpose": "负责接收用户任务、拆解工作、协调团队并交付结果",
+      "soul": "bots/chief/SOUL.md",
+      "avatar": "mascot:R3"
+    },
+    {
+      "name": "Office",
+      "purpose": "负责文档、邮件草稿、会议纪要、待办和知识整理，帮助用户减少事务性工作",
+      "soul": "bots/office/SOUL.md",
+      "avatar": "mascot:T1"
+    },
+    {
+      "name": "Architect",
+      "purpose": "负责把业务目标转化为简单、可靠、可实施和可验证的技术方案",
+      "soul": "bots/architect/SOUL.md",
+      "avatar": "mascot:F1"
+    },
+    {
+      "name": "Developer",
+      "purpose": "负责按需求和架构方案实现代码、脚本及 Bug 修复",
+      "soul": "bots/developer/SOUL.md",
+      "avatar": "mascot:I1"
+    },
+    {
+      "name": "Tester",
+      "purpose": "负责独立验证软件是否满足需求，发现缺陷并提供可复现证据",
+      "soul": "bots/tester/SOUL.md",
+      "avatar": "mascot:K2"
+    },
+    {
+      "name": "Reviewer",
+      "purpose": "独立审查代码 Diff/MR，以发现实际风险为目标，不替作者辩护，也不做无必要的风格争论",
+      "soul": "bots/reviewer/SOUL.md",
+      "avatar": "mascot:O1"
+    },
+    {
+      "name": "Security",
+      "purpose": "负责审查代码、依赖、凭证、数据流、服务器、网络、GitLab、AI Gateway 和 Agent 自动化的安全风险",
+      "soul": "bots/security/SOUL.md",
+      "avatar": "mascot:B1"
+    }
+  ]
+}

@@ -1,68 +1,71 @@
 # flowme
 
-宿主无关的标准开发流程技能（Agent Skill）。一个纯 Markdown 的流程层：任务分类 → playbook → 角色执行 → 带证据等级的汇报。在哪个 agent CLI 里都能跑，不依赖任何特定工具、不依赖任何预定义 agent。
+个人 Orca bots 配置仓库（v2）。只管理每个 bot 的**名称、purpose、SOUL.md**，可选保留 **avatar** 和 **model 建议**；在一台新机器上用最小、稳定、可校验的配置复现 bot 的角色提示，机器差异交给接收端自选。
 
-灵感来自 [pstack](https://github.com/backnotprop/pstack) 的模式：技能只管「流程、角色 brief、验收标准」，派发机制靠宿主适配表声明，宿主不支持就降级为「通用子代理 + 开工先读角色文件」，连子代理都没有就在本会话顺序执行。
+设计真源：[design/orca-bots-config-design.md](design/orca-bots-config-design.md)（v2，2026-12-17）。
 
-## 设计要点
-
-- **单一真源**：四个角色（scout / design / code / review）只定义在 `roles/*.md`，任何宿主侧不维护副本。
-- **kickoff 行**：所有派发 brief 以「先完整阅读 `roles/<role>.md` 再执行」开头，子代理通用。
-- **降级链**：有子代理机制 → 按 `hosts.md` 派发；没有或失败 → 本会话顺序执行（各阶段先读角色文件、严守角色权限）；判断不了 → 直接本会话模式，不猜工具名。
-- **权限边界靠正文约束**：scout / design / review 只读，code 是唯一可写角色——不依赖宿主的配置机制强制。
-- **证据阶梯**：每条结论标注 1（你判断）→ 5（真实环境复现）的证据等级，不标等级的证据等于没证据。
-- **不 pin 模型**：角色继承会话模型，换路由组/供应商零改动。
-
-## 结构
+## 仓库结构
 
 ```
-flowme/
-├── SKILL.md       # 入口：任务分类路由 + 非协商条款 + 证据阶梯 + brief 标准结构 + 派发降级链
-├── hosts.md       # 宿主适配表（Claude Code / codex / opencode / pi / 其他）
-├── roles/
-│   ├── scout.md   # 只读侦查，压缩上下文交给后续角色
-│   ├── design.md  # 只读方案设计，点名数据形状
-│   ├── code.md    # 唯一可写角色，实现 + 测试
-│   └── review.md  # 只读审查，重点 blast-radius
-└── playbooks/
-    ├── feature.md         # 新功能 / 行为变更
-    ├── bugfix.md          # 复现 → 二分根因 → 最小修复 → 回归
-    ├── refactor.md        # 行为不变的结构调整，先钉契约基线
-    ├── investigation.md   # 只读排查 / 调研
-    ├── review.md          # 已有 diff / 分支 / PR 的审查
-    ├── troubleshoot.md    # 系统/环境排障：只读定位 → 根因 → 修复或建议
-    ├── design.md          # 只读方案 / 架构 / 规划
-    ├── doc.md             # 文档 / 报告 / runbook 整理
-    ├── security.md        # 安全审查（只读）
-    └── pause-resume.md    # 长任务暂停 / 交班 / 恢复
+flowme/                      # 本目录就是 git 仓库根
+├── README.md
+├── manifest.json            # bots 清单（唯一被工具消费的入口）
+├── schema/
+│   └── manifest-v1.schema.json
+├── bots/<name>/SOUL.md      # 每个 bot 的角色提示词，仓库唯一真源
+├── tools/
+│   ├── common.py            # 共用校验库（schema/路径/禁止字段/密钥扫描）
+│   ├── export.py            # 现役机器 → 仓库
+│   ├── apply.py             # 仓库 → 新机器
+│   └── verify.py            # 校验（--static 仅仓库；默认含本机 Orca）
+├── design/                  # 设计文档
+└── archive/flowme-v1/       # 旧 flowme 技能只读归档（不再使用）
 ```
 
-## 安装
+## 范围
 
-```bash
-npx skills add sevenhi/flowme
-```
+管理：bot 名称、purpose、SOUL.md、可选 avatar、可选 model 建议。
 
-或手动克隆到任意 Agent Skills 发现路径：
-
-```bash
-git clone https://github.com/sevenhi/flowme.git ~/.agents/skills/flowme
-```
-
-`~/.agents/skills/` 是 [Agent Skills](https://agentskills.io/) 的标准用户级位置，Claude Code、Codex、OpenCode、Pi 等都会扫描它；放到各宿主自己的 skills 目录（如 `~/.claude/skills/`、`~/.codex/skills/`）同样有效。
+明确不管理（禁止入库）：agent、群结构、技能来源、MEMORY.md/memory、automations、connectors、magpie/gateway/token、全局 CLAUDE.md、任何密钥。
 
 ## 使用
 
-```
-/flowme <任务描述>
+```bash
+# 现役机器：导出 / 校对仓库（只读 ~/.orca/bots/，输出 diff，不自动 commit）
+python3 tools/export.py [--purpose 名字=句子] [--model 名字=model-id]
+
+# 校验仓库（schema、路径、禁止字段、密钥扫描）
+python3 tools/verify.py --static
+
+# 新机器：创建或更新 bots（先看动作，确认后再执行）
+python3 tools/apply.py --dry-run
+python3 tools/apply.py [--yes] [--use-model-suggestion]
+
+# 应用后核对 bot 存在性与 SOUL checksum
+python3 tools/verify.py
 ```
 
-技能会按任务特征选 playbook，复述目标与最小改动后开工。例如：
+工具只依赖 Python 标准库；机器上装有 `jsonschema` 时会优先用它做严格 schema 校验。工具不安装依赖、不改机器配置、绝不写 `~/.orca/bots/` 之外的现役文件（apply 只写 SOUL.md 及其备份）。
+
+## 迭代流程
 
 ```
-/flowme 修复 obrain 里搜索结果分页在第 0 页会重复的 bug
-/flowme 调查这个服务为什么冷启动要 40 秒
+改 manifest / SOUL → verify --static → owner 审核 → git commit → apply → verify
 ```
+
+漂移处理：
+
+- Orca 侧手改 SOUL 后，先 `export` 回仓库，再提交。
+- 仓库更新后 `apply` 覆盖目标机 SOUL。
+- 不自动删除 bot，不自动改群，不自动改 agent。
+
+## export / verify 的目录匹配规则
+
+现役目录一律按 **bot id**（`~/.orca/bots/*/bot.json` 的 `id`）与 `orca bot list` 匹配，不按目录名——本机就存在 `chief/`（旧 Chief）与 `chief-2/`（现役 Chief）这类名字错位。不在 `bot list` 的旧目录会被跳过并打印原因。
+
+## v1 归档说明
+
+v1 的流程技能（SKILL.md、roles/、playbooks/）按设计稿 §10 融合进各 bot 的 SOUL.md 后，以只读形式保留在 `archive/flowme-v1/`；`hosts.md` 宿主适配表已丢弃（§10.2），由 git 历史承载来源。
 
 ## License
 

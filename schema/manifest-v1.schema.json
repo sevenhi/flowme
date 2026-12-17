@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "manifest-v1.schema.json",
+  "title": "flowme manifest v1",
+  "description": "个人 Orca bots 配置清单。只管理名称、purpose、SOUL.md，可选 avatar 与 modelSuggestion。agent、群结构、技能、memory、automations、connectors、任何密钥均禁止入库。",
+  "type": "object",
+  "required": ["version", "name", "bots"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "本 schema 的仓库内相对路径。"
+    },
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "配置集合名称。"
+    },
+    "bots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "purpose", "soul"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Orca bot 显示名，apply/verify 的键，全仓库唯一。"
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 1,
+            "description": "一句话说明，供 orca bot create --purpose 使用；必须单行。"
+          },
+          "soul": {
+            "type": "string",
+            "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$",
+            "description": "指向仓库内 SOUL.md 的相对路径；禁止绝对路径、../ 与符号链接逃逸。"
+          },
+          "avatar": {
+            "type": "string",
+            "description": "可选显示偏好，例如 mascot:R3。"
+          },
+          "modelSuggestion": {
+            "type": "string",
+            "description": "可选模型建议，仅提示接收端参考，不自动强制。"
+          }
+        }
+      }
+    }
+  }
+}
